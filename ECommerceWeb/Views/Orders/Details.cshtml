@@ -1,0 +1,38 @@
+﻿@model ECommerceWeb.Models.Order
+@{
+    ViewData["Title"] = "Chi tiết đơn hàng";
+}
+
+<h2>Chi tiết đơn hàng #@Model.Id</h2>
+
+<div class="card">
+    <div class="card-body">
+        <p><strong>Người mua:</strong> @Model.Buyer.UserName</p>
+        <p><strong>Ngày đặt:</strong> @Model.OrderDate.ToString("dd/MM/yyyy HH:mm")</p>
+        <p><strong>Trạng thái:</strong> <span class="badge bg-@(Model.Status == "Pending" ? "warning" : "success")">@Model.Status</span></p>
+        <p><strong>Tổng tiền:</strong> <strong class="text-primary">@Model.TotalAmount ₫</strong></p>
+
+        <h5 class="mt-4">Sản phẩm:</h5>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Sản phẩm</th>
+                    <th>Giá</th>
+                    <th>Số lượng</th>
+                    <th>Tổng</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var detail in Model.OrderDetails)
+                {
+                    <tr>
+                        <td>@detail.Product.Name</td>
+                        <td>@detail.Price ₫</td>
+                        <td>@detail.Quantity</td>
+                        <td>@(detail.Quantity* detail.Price) ₫</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

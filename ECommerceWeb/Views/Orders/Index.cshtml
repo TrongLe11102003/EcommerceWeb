@@ -1,0 +1,37 @@
+﻿@model IEnumerable<ECommerceWeb.Models.Order>
+@{
+    ViewData["Title"] = "Đơn hàng";
+    var totalQuantity = Model.Sum(o => o.OrderDetails.Sum(od => od.Quantity));
+    var totalSpent = Model.Sum(o => o.OrderDetails.Sum(od => od.Quantity * od.Price));
+}
+
+<h2>Đơn hàng của bạn</h2>
+
+<div>Tổng sản phẩm đã mua: @totalQuantity</div>
+<div>Tổng tiền đã tiêu: @totalSpent ₫</div>
+@if (!Model.Any())
+{
+    <p>Chưa có đơn hàng nào.</p>
+}
+else
+{
+    <div class="row">
+        @foreach (var order in Model)
+        {
+            <div class="col-md-6 mb-3">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between">
+                        <span>Mã đơn: #@order.Id</span>
+                        <span class="badge bg-@(order.Status == "Pending" ? "warning" : "success")">@order.Status</span>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Ngày:</strong> @order.OrderDate.ToString("dd/MM/yyyy HH:mm")</p>
+                        <p><strong>Tổng tiền:</strong> @order.TotalAmount ₫</p>
+                        @* <p><strong>Sản phẩm:</strong> @order.OrderDetails.Count</p> *@
+                        <a asp-action="Details" asp-route-id="@order.Id" class="btn btn-sm btn-primary">Xem chi tiết</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

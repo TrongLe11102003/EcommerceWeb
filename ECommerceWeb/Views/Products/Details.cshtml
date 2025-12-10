@@ -1,0 +1,39 @@
+﻿@model ECommerceWeb.Models.Product
+@{
+    ViewData["Title"] = "Chi tiết sản phẩm";
+}
+
+<div class="row">
+    <div class="col-md-6">
+        @if (!string.IsNullOrEmpty(Model.ImageUrl))
+        {
+            <img src="@Model.ImageUrl" class="img-fluid rounded shadow" alt="@Model.Name">
+        }
+        else
+        {
+            <div class="bg-light border rounded d-flex align-items-center justify-content-center" style="height:400px;">
+                <i class="bi bi-image fs-1 text-muted"></i>
+            </div>
+        }
+    </div>
+    <div class="col-md-6">
+        <h2>@Model.Name</h2>
+        <p class="text-muted">Người bán: <strong>@Model.Seller.UserName</strong></p>
+        <h3 class="text-primary">@Model.Price.ToString("N0") ₫</h3>
+        <p><strong>Tồn kho:</strong> @Model.Stock</p>
+        <p>@Model.Description</p>
+
+        <div class="mt-4">
+            @if (Context.Session.GetString("UserRole") == "Buyer")
+            {
+                <form asp-controller="Cart" asp-action="AddToCart" method="post">
+                    <input type="hidden" name="productId" value="@Model.Id" />
+                    <button type="submit" class="btn btn-success btn-lg">Thêm vào giỏ hàng</button>
+                </form>
+
+                <a asp-controller="Chat" asp-action="Conversation" asp-route-receiverId="@Model.SellerId" asp-route-productId="@Model.Id"
+                   class="btn btn-outline-primary mt-2">Nhắn tin với người bán</a>
+            }
+        </div>
+    </div>
+</div>

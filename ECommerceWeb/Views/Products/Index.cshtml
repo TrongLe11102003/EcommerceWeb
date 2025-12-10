@@ -1,0 +1,92 @@
+﻿@model IEnumerable<ECommerceWeb.Models.Product>
+@{
+    ViewData["Title"] = "Danh sách sản phẩm";
+}
+
+<h2 class="mb-4">Tất cả sản phẩm</h2>
+
+@if (Context.Session.GetString("UserRole") == "Seller" || Context.Session.GetString("UserRole") == "Admin")
+{
+    <p>
+        <a asp-action="Create" class="btn btn-success mb-3">Thêm sản phẩm mới</a>
+    </p>
+}
+
+<div class="row">
+    @foreach (var item in Model)
+    {
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 shadow-sm">
+                @if (!string.IsNullOrEmpty(item.ImageUrl))
+                {
+                    <img src="@item.ImageUrl" class="card-img-top" alt="@item.Name" style="height:200px; object-fit:cover;">
+                }
+                else
+                {
+                    <div class="bg-light text-center p-5"><i class="bi bi-image fs-1 text-muted"></i></div>
+                }
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">@item.Name</h5>
+                    <p class="card-text text-muted flex-grow-1">@item.Description</p>
+                    <p class="card-text"><strong class="text-primary">@item.Price ₫</strong></p>
+                    <p class="text-muted small">
+                        Còn: <span id="stock-@item.Id">@item.Stock</span> | Người bán: @item.Seller.UserName
+                    </p>
+
+                    <div class="mt-auto">
+                        <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-primary btn-sm">Chi tiết</a>
+
+                        @if (Context.Session.GetString("UserRole") == "Buyer")
+                        {
+                            <form asp-controller="Cart" asp-action="AddToCart" method="post" class="d-inline">
+                                <input type="hidden" name="productId" value="@item.Id" />
+                                <button type="submit" class="btn btn-primary btn-sm">Thêm vào giỏ</button>
+                            </form>
+                        }
+
+                        @if ((Context.Session.GetString("UserRole") == "Seller" && item.SellerId == Guid.Parse(Context.Session.GetString("UserId")!)) ||
+                                            Context.Session.GetString("UserRole") == "Admin")
+                        {
+                            <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-warning btn-sm">Sửa</a>
+                            <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Xóa sản phẩm này?')">Xóa</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+@section Scripts {
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+    <script src="~/lib/microsoft/signalr/dist/browser/signalr.js"></script>
+
+    <script>
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("/stockHub")
+            .withAutomaticReconnect()
+            .build();
+
+        connection.on("ReceiveStockUpdate", function (productId, newStock) {
+            console.log(`[SignalR] Tồn kho sản phẩm ${productId} cập nhật: ${newStock}`);
+
+            var stockElement = $(`#stock-${productId}`);
+
+            if (stockElement.length) {
+                stockElement.text(newStock);
+
+                if (newStock <= 0) {
+                    stockElement.css('color', 'red').closest('.card').addClass('border-danger');
+                    stockElement.closest('.card-body').find('button[type="submit"]').prop('disabled', true).text('Hết hàng');
+                } else {
+                    stockElement.css('color', '').closest('.card').removeClass('border-danger');
+                    stockElement.closest('.card-body').find('button[type="submit"]').prop('disabled', false).text('Thêm vào giỏ');
+                }
+            }
+        });
+
+        connection.start().catch(err => console.error(err.toString()));
+    </script>
+}

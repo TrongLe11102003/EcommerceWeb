@@ -1,0 +1,36 @@
+﻿@model IEnumerable<ECommerceWeb.Models.ChatMessage>
+@{
+    ViewData["Title"] = "Tin nhắn";
+}
+
+<h2>Tin nhắn</h2>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">Chưa có tin nhắn nào.</div>
+}
+else
+{
+    <div class="list-group">
+        @foreach (var msg in Model)
+        {
+            var otherId = msg.SenderId == Guid.Parse(Context.Session.GetString("UserId")!) ? msg.ReceiverId : msg.SenderId;
+            var otherName = msg.SenderId == Guid.Parse(Context.Session.GetString("UserId")!) ? msg.Receiver.UserName : msg.Sender.UserName;
+
+            <a asp-action="Conversation"
+               asp-route-receiverId="@otherId"
+               asp-route-productId="@msg.ProductId"
+               class="list-group-item list-group-item-action">
+                <div class="d-flex w-100 justify-content-between">
+                    <h6 class="mb-1">@otherName</h6>
+                    <small>@msg.Timestamp.ToString("dd/MM HH:mm")</small>
+                </div>
+                <p class="mb-1">@msg.Message</p>
+                @if (msg.Product != null)
+                {
+                    <small class="text-muted">V/v: @msg.Product.Name</small>
+                }
+            </a>
+        }
+    </div>
+}

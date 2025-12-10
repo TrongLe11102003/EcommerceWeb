@@ -1,0 +1,198 @@
+﻿@model IEnumerable<ECommerceWeb.Models.CartItem>
+@{
+    ViewData["Title"] = "Giỏ hàng";
+    var cartItemProductIdMap = Model.ToDictionary(i => i.Id, i => i.ProductId);
+}
+
+<h2>Giỏ hàng của bạn</h2>
+
+<div id="alert-container"></div>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">Giỏ hàng trống. <a asp-controller="Products" asp-action="Index">Mua sắm ngay!</a></div>
+}
+else
+{
+    <table class="table table-hover align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>Sản phẩm</th>
+                <th>Giá</th>
+                <th>Số lượng</th>
+                <th>Tổng</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                <tr data-cart-item-id="@item.Id" data-product-id="@item.ProductId">
+                    <td>
+                        <strong>@item.Product.Name</strong><br />
+                        <small class="text-muted">@item.Product.Seller.UserName</small>
+                    </td>
+                    <td>@item.Product.Price.ToString("N0") ₫</td>
+                    <td>
+                        <input type="number"
+                               class="form-control quantity-input"
+                               value="@item.Quantity"
+                               min="1"
+                               style="width: 80px;"
+                               data-product-price="@item.Product.Price"
+                               data-cart-item-id="@item.Id"
+                               data-product-id="@item.ProductId" />
+                    </td>
+                    <td class="item-subtotal">
+                        <strong>@(item.Quantity* item.Product.Price).ToString("N0")</strong> ₫
+                    </td>
+                    <td>
+                        <form asp-action="Remove" asp-route-id="@item.Id" method="post" style="display:inline;">
+                            <button type="submit" class="btn btn-sm btn-danger">Xóa</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="3" class="text-end"><strong>Tổng cộng:</strong></td>
+                <td id="cart-total">
+                    <strong>@Model.Sum(i => i.Quantity * i.Product.Price).ToString("N0") ₫</strong>
+                </td>
+                <td></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="text-end">
+        <form asp-controller="Orders" asp-action="PlaceOrder" method="post">
+            <button type="submit" class="btn btn-success btn-lg" id="place-order-btn">Đặt hàng</button>
+        </form>
+    </div>
+}
+
+@section Scripts {
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+    <script src="~/lib/microsoft/signalr/dist/browser/signalr.js"></script>
+
+    <script>
+        function updateCartTotal() {
+            var newTotal = 0;
+            $(".quantity-input").each(function() {
+                var quantity = parseInt($(this).val());
+                var price = parseFloat($(this).data('product-price'));
+                var subtotalElement = $(this).closest('tr').find('.item-subtotal strong');
+
+                var subtotal = quantity * price;
+                newTotal += subtotal;
+
+                subtotalElement.text(subtotal.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) + ' ₫');
+            });
+
+            $("#cart-total strong").text(newTotal.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) + ' ₫');
+        }
+
+        function showAlert(message, type = 'danger') {
+            var alertHtml = `<div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                               ${message}
+                               <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                             </div>`;
+            $("#alert-container").html(alertHtml);
+        }
+
+        $(document).ready(function () {
+
+            const connection = new signalR.HubConnectionBuilder()
+                .withUrl("/stockHub")
+                .withAutomaticReconnect()
+                .build();
+
+            connection.on("ReceiveStockUpdate", function (productId, newStock) {
+                console.log(`[SignalR] Cập nhật tồn kho: ProductId=${productId}, Stock=${newStock}`);
+
+                $(`input[data-product-id="${productId}"]`).each(function() {
+                    var input = $(this);
+                    var currentQuantity = parseInt(input.val());
+
+                    input.attr('max', newStock);
+
+                    if (currentQuantity > newStock) {
+                        var productName = input.closest('tr').find('strong:first').text();
+
+                        showAlert(`Sản phẩm ${productName} chỉ còn ${newStock} sản phẩm.`, 'warning');
+
+                        input.val(newStock);
+
+                        $("#place-order-btn").prop('disabled', true);
+
+                    } else if (newStock == 0) {
+                         var productName = input.closest('tr').find('strong:first').text();
+                         showAlert(`Sản phẩm ${productName} đã hết hàng! Vui lòng xóa khỏi giỏ hàng.`, 'danger');
+                         $("#place-order-btn").prop('disabled', true);
+                    }
+                });
+
+                updateCartTotal();
+
+                checkAllQuantities();
+            });
+
+            connection.start().catch(err => console.error(err.toString()));
+
+            function checkAllQuantities() {
+                 if ($("#alert-container .alert-danger, #alert-container .alert-warning").length > 0) {
+                     $("#place-order-btn").prop('disabled', true);
+                 } else {
+                     $("#place-order-btn").prop('disabled', false);
+                 }
+            }
+
+
+            $(".quantity-input").on('change', function () {
+                var input = $(this);
+                var cartItemId = input.data('cart-item-id');
+                var oldQuantity = parseInt(input.val());
+                var newQuantity = parseInt(input.val());
+                var token = $('input[name="__RequestVerificationToken"]').val();
+
+                $("#alert-container").empty();
+
+                if (newQuantity < 1) {
+                    input.val(1);
+                    newQuantity = 1;
+                }
+                $.ajax({
+                    url: '@Url.Action("UpdateQuantity", "Cart")',
+                    type: 'POST',
+                    data: {
+                        id: cartItemId,
+                        quantity: newQuantity,
+                        __RequestVerificationToken: token
+                    },
+                    success: function (response) {
+                        if (response.success) {
+                            updateCartTotal();
+                            $("#place-order-btn").prop('disabled', false);
+                        } else {
+                            showAlert(response.message, 'danger');
+
+                            input.val(response.currentStock);
+                            updateCartTotal();
+
+                            $("#place-order-btn").prop('disabled', true);
+                        }
+                    },
+                    error: function (xhr) {
+                        var errorMsg = "Đã xảy ra lỗi khi cập nhật giỏ hàng.";
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                             errorMsg = xhr.responseJSON.message;
+                        }
+                        showAlert(errorMsg, 'danger');
+                        $("#place-order-btn").prop('disabled', true);
+                    }
+                });
+            });
+        });
+    </script>
+}
